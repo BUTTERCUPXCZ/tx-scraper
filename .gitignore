@@ -14,4 +14,3 @@ target/
 .env
 .env.*
 .claude/settings.local.json
-apps/desktop/src-tauri/Datasets/

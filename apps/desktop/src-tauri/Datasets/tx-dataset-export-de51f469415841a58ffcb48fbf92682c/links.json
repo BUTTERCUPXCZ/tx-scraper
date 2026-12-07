@@ -1,0 +1,132 @@
+[
+  {
+    "source": "RA 10372",
+    "target": "RA 8293",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 10536",
+    "target": "RA 9296",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 10963",
+    "target": "RA 8424",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 11203",
+    "target": "RA 8178",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 11534",
+    "target": "RA 8424",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 11647",
+    "target": "RA 7042",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 11976",
+    "target": "RA 8424",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 12066",
+    "target": "RA 11534",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 12066",
+    "target": "RA 8424",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 8748",
+    "target": "RA 7916",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 9400",
+    "target": "RA 7227",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 9711",
+    "target": "RA 3720",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  },
+  {
+    "source": "RA 9853",
+    "target": "RA 9280",
+    "relationship": "amends",
+    "origin": "seed",
+    "verified": false,
+    "status": "unverified",
+    "reviewer_label": null,
+    "reviewed_at": null
+  }
+]
