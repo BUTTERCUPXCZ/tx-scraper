@@ -1,0 +1,8 @@
+class ApiError(Exception):
+    """An HTTP error with a stable code, rendered as the docs/07 error envelope."""
+
+    def __init__(self, status: int, code: str, message: str, details: dict | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.details = details or {}

@@ -1,0 +1,2 @@
+# Claude Code instructions
+Follow @AGENTS.md and @README.md. Read the relevant files in docs/ before editing. Treat the existing scraper as an external implementation until inspected. Start with characterization tests and the adapter. Implement one roadmap milestone at a time. Do not generate the entire app in one unreviewed change. Report changed files, commands executed, test outcomes and remaining risks. Do not add AI functionality to this scraper project.

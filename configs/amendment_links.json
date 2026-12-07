@@ -1,0 +1,84 @@
+{
+  "links": [
+    {
+      "source": "RA 9853",
+      "relationship": "amends",
+      "target": "RA 9280"
+    },
+    {
+      "source": "RA 10963",
+      "relationship": "amends",
+      "target": "RA 8424"
+    },
+    {
+      "source": "RA 11534",
+      "relationship": "amends",
+      "target": "RA 8424"
+    },
+    {
+      "source": "RA 11976",
+      "relationship": "amends",
+      "target": "RA 8424"
+    },
+    {
+      "source": "RA 12066",
+      "relationship": "amends",
+      "target": "RA 8424"
+    },
+    {
+      "source": "RA 12066",
+      "relationship": "amends",
+      "target": "RA 11534"
+    },
+    {
+      "source": "RA 11203",
+      "relationship": "amends",
+      "target": "RA 8178"
+    },
+    {
+      "source": "RA 12078",
+      "relationship": "amends",
+      "target": "RA 8178"
+    },
+    {
+      "source": "RA 12078",
+      "relationship": "amends",
+      "target": "RA 11203"
+    },
+    {
+      "source": "RA 10654",
+      "relationship": "amends",
+      "target": "RA 8550"
+    },
+    {
+      "source": "RA 10536",
+      "relationship": "amends",
+      "target": "RA 9296"
+    },
+    {
+      "source": "RA 9711",
+      "relationship": "amends",
+      "target": "RA 3720"
+    },
+    {
+      "source": "RA 10372",
+      "relationship": "amends",
+      "target": "RA 8293"
+    },
+    {
+      "source": "RA 8748",
+      "relationship": "amends",
+      "target": "RA 7916"
+    },
+    {
+      "source": "RA 9400",
+      "relationship": "amends",
+      "target": "RA 7227"
+    },
+    {
+      "source": "RA 11647",
+      "relationship": "amends",
+      "target": "RA 7042"
+    }
+  ]
+}

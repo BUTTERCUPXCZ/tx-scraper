@@ -1,0 +1,35 @@
+# Dataset validation and review
+## Required checks
+| Check | Pass condition | Failure |
+|---|---|---|
+| source | approved HTTPS host, safe redirects | block |
+| response | expected HTTP status and HTML content, size limit | quarantine |
+| identity | Act: exact "Republic Act No. N" in legal heading. Decision: expected G.R. number among the caption's numbers | quarantine |
+| integrity | raw artifact hash matches stored SHA-256 | quarantine |
+| layout | page matches a known Lawphil layout for its type and era | quarantine |
+| extraction | nonempty full legal text and ordered sections (Act) or blocks (decision) | quarantine |
+| decision_structure | decision: doc type (decision/resolution) and ruling found; every footnote marker has a note | quarantine or manual review |
+| coverage | all detected source sections represented; annexes tracked | quarantine or manual review |
+| fidelity | normalized source vs extracted text comparison; preserve numbers and negations | quarantine |
+| metadata | schema valid; unknown dates explicit | review if missing critical fields |
+| duplication | same document/raw hash/parser version recognized | unchanged, not error |
+
+Normalize only known formatting noise (line endings, whitespace), not legal wording. Decision text carries the parser's `[^N]` footnote-reference markers; fidelity checks treat them as markers, not source text. Build a second extraction check independent of primary section splitter where possible. Numbering gaps are warnings requiring investigation, not proof of missing text; check them per chapter, since some Acts restart numbering by chapter (RA 10863: 100, 101 … 200 …). Sections quoted inside an amending Act are not counted as that Act's own sections. Save evidence (source locator, expected/observed values, check version). Hash establishes byte identity, not authenticity or legal validity. A changed raw hash may reflect navigation changes; compare normalized legal text hash separately.
+Implemented (M4, validator `tx-validate/1`, `app/services/validation/checks.py`): every collected version stores one result per check: layout, identity, extraction, coverage, fidelity, metadata, integrity, plus decision_structure for decisions. Fail (quarantine): layout not recognized, identity mismatch, no legal text, coverage mismatch (Acts: the parser's section numbers vs an independent plain-text count per `<p>`), fidelity mismatch (Acts: the page's browser-visible text minus `<cite>` watermarks and footer vs stored text, whitespace only normalized), integrity (stored bytes re-read and hashed), a `[^N]` marker without footnote N in the same part. Warn (review): numbering gaps inside a hierarchy run, missing title or date, decision without ruling or of unknown type. Not yet independent for decisions: coverage and fidelity are recorded `not_checked` (the copied parser normalizes typography). Source/response failures (disallowed URL, HTTP errors, non-HTML) still raise before anything is stored.
+
+## Review workflow
+Implemented (M6 phase 1, `app/services/review/reviews.py`): approve needs no failed quarantine check, and a written reason when any review-severity check failed, warned or was not checked (decisions always, since coverage and fidelity are not checked for them); reject needs a reason. Reviews and legal-status records are per exact version and append-only; a new version starts pending and unknown. The reviewer is a typed name remembered by the desktop app, not an account.
+Technical quality: pending/pass/fail. Review: pending/approved/rejected. Legal status: unknown/active/amended/superseded/repealed/suspended/draft, with independent evidence and reviewer. Default unknown. A reviewer may approve dataset fidelity without establishing current legal applicability; export marks this distinction. Do not label approval as legal certification. New version or material validation failure requires new review. If cross-source verification not available, record not_checked rather than pass. Amendment links stay unverified until a reviewer confirms them against the amending text; an Act stored as originally enacted is not current law, and exports say so.
+## Completeness
+Compare registry enabled IDs against terminal job items and collected versions. Report discovered, attempted, collected, unchanged, failed, quarantined, approved. Denominators explicit; never imply national legal corpus completeness. Preserve original text, page/DOM locator, source URL and fetch timestamp. No generated summaries in authoritative text.
+
+## Coverage and amending Acts (validator tx-validate/2, 2026-12-06)
+An amending Act quotes the sections it inserts into another law (RA 12078 quotes a new "Section 6" inside its Section 2), and the paragraph count sees them as sections. Coverage now warns (review severity, reason required to approve) instead of failing when: every parsed section is found in order; each extra number lies outside the parser's numbering at that point (so it cannot be a missed section of this Act); and it appears in the stored text of the section it follows. Evidence: `quoted_sections` = [[containing section, quoted number], …]. Anything else still fails.
+
+Re-checks: collecting a version again whose newest check run came from an older validator appends a new run (earlier rows kept as history). Every reader uses only the newest run (`repositories/check_runs.newest_run`). If the new run passes and the version is the document's newest, it becomes current.
+
+## Bulk approval (migration 0007, 2026-12-06)
+`POST /reviews/bulk/preview` and `POST /reviews/bulk` take `{scope: "all_passed"}` (every document version awaiting review, all pages) or `{scope: "selected", version_ids: [...]}` (max 1000); approval also needs `reviewer_label`. Eligible: the document's focus version (current, else newest), not yet reviewed, newest check run present, no quarantine failure and no review check that warned/failed/was not checked ("Check by eye" laws are reviewed one by one with a reason). Excluded reasons: needs_attention, check_by_eye, already_reviewed, not_current. Eligibility is decided again inside the BEGIN IMMEDIATE write transaction; the preview is advice only. Each approval is an append-only `document_reviews` row with `method` = bulk, `raw_sha256` of the approved page, reviewer, time and a fixed reason. Legal status is never touched. Single reviews now also record `method` = single and `raw_sha256`. Exports carry `review_method`.
+
+## Section label without its period (parser lawphil-statute/2, validator tx-validate/3, 2026-12-06)
+Lawphil sometimes omits the period after a section number (RA 7227: "Section 8 Funding Scheme. - ..."). The parser and the independent count now accept a label without a period only when a capitalised heading ending in a period and a dash follows; the parser also requires it to be the next number. "Section 8 of this Act ..." still never starts a section. Re-collecting any Act creates a version under the new parser (needs review again); on the 37 stored pages only RA 7227 changes (Section 8 becomes its own section, coverage passes).

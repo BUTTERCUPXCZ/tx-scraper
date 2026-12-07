@@ -1,0 +1,9 @@
+# file  sha256  bytes  fetched_at_utc  final_url  (downloaded once, 1 req/s, robots.txt 404 on 2026-12-06)
+ra_3720_1963.html  b88f896a9babce6896a684d8e5af9ea38a7a5c1e2048b6641d7ae47ad2c86ba9  60927  2026-12-06T13:45:15+00:00  https://lawphil.net/statutes/repacts/ra1963/ra_3720_1963.html
+ra_6969_1990.html  6003e98cbc8e6d1bb39c914d2d6b3c547973722a26d0997796722204333a8260  26180  2026-12-06T13:45:16+00:00  https://lawphil.net/statutes/repacts/ra1990/ra_6969_1990.html
+ra_7394_1992.html  29f91efce061918439965395661ed02e1e8f9b0ade4d4e7ce15e865a5d6c60f3  206880  2026-12-06T13:45:17+00:00  https://lawphil.net/statutes/repacts/ra1992/ra_7394_1992.html
+ra_8293_1997.html  9da8e412db30cb6cb76ec0713236d131589bd095262a90e471a9bc5b0323e52b  221963  2026-12-06T13:45:18+00:00  https://lawphil.net/statutes/repacts/ra1997/ra_8293_1997.html
+ra_8424_1997.html  dd0a3681e10da1e5bb913c4d3b7f248d9ee35193899e0323d4d21586b918bf26  588650  2026-12-06T13:45:19+00:00  https://lawphil.net/statutes/repacts/ra1997/ra_8424_1997.html
+ra_9165_2002.html  7470cd851cb383b9fbee2aa6710eae5c035a5956dabcb175a2ffc7301870bf26  172975  2026-12-06T13:45:20+00:00  https://lawphil.net/statutes/repacts/ra2002/ra_9165_2002.html
+ra_10863_2016.html  d88f1058566aca9ba6b2160ab8355d4eba7398fafb8ab23264a47e2ca49bb716  342120  2026-12-06T13:45:21+00:00  https://lawphil.net/statutes/repacts/ra2016/ra_10863_2016.html
+ra_12066_2024.html  1d24d1664e8b939892cd359af8f55d5715b9680b2e22c692f2a1ed6b7ae67f4c  98872  2026-12-06T13:45:22+00:00  https://lawphil.net/statutes/repacts/ra2024/ra_12066_2024.html

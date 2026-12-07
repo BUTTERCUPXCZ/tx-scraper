@@ -1,0 +1,17 @@
+node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+target/
+.code-review-graph/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+.claude/settings.local.json
+apps/desktop/src-tauri/Datasets/
