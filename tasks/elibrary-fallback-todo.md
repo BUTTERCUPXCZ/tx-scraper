@@ -219,15 +219,17 @@ an address of that same site. Also touched `src/lib/open-source.ts`. Not checked
 ### Task 12: Docs and spec status
 **Description:** Update the contracts that changed and mark the spec implemented.
 **Acceptance criteria:**
-- [ ] docs/04 (second adapter), 05 (sources, `fallback_url`), 06 (columns), 07 (fields), 10 (schema 1.2),
+- [x] docs/04 (second adapter), 05 (sources, `fallback_url`), 06 (columns), 07 (fields), 10 (schema 1.2),
       11 (E-Library access policy), 17 (decision row replacing "Lawphil only"), 15 (no new commands, or the new ones)
-- [ ] `docs/SPEC-elibrary-fallback.md` status set to implemented
+- [x] `docs/SPEC-elibrary-fallback.md` status set to implemented
 **Verification:** a reviewer reads the diff; the links resolve
 **Dependencies:** Tasks 1–11
 **Files:** `docs/04,05,06,07,10,11,17-*.md`, `docs/SPEC-elibrary-fallback.md`
 **Scope:** S
+**Done 2026-12-08:** also docs/08 (E-Library duplication rule). docs/15: no new commands, a note that collect/batch/retry
+use the fallback by themselves. Old "Lawphil only" row in docs/17 kept as history, marked superseded for Acts.
 
 ## Checkpoint 3: Complete
-- [ ] `make test` passes; the desktop build succeeds
-- [ ] Every spec success criterion is met
+- [x] `make test` passes; the desktop build succeeds (backend 907, desktop 63, Rust 8; build ok)
+- [x] Every spec success criterion is met (section labels differ by site, `Section 101.` vs `SEC. 101.`; the test compares section numbers, order and label-stripped text)
 - [ ] Review with human before the `document-types` spec

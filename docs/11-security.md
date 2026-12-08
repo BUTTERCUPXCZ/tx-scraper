@@ -7,3 +7,9 @@
 - Treat HTML as untrusted data; no scripts, remote assets or active previews. Parameterized queries, validated inputs, safe relative paths, atomic writes. No shell execution of document content.
 - Runtime files private to local user as OS allows. Logs redact tokens, avoid full legal content unless debugging intentionally. No telemetry by default. Secrets and data excluded from Git.
 - Local token reduces accidental access by other local clients; it is not a defense against fully compromised OS or privileged processes.
+- E-Library fallback (2026-12-08): the same rules apply to `elibrary.judiciary.gov.ph` through its own policy
+  (`elibrary/url_policy.py`: HTTPS, exact host, no port, userinfo or query, path `/thebookshelf/showdocs/2/<id>` only),
+  checked on the stored address and every redirect hop. Its own throttle (≥ 1 s, one request in flight); it is contacted
+  only after Lawphil answers not found for an Act with a recorded address, never for other Lawphil errors. Cookies are
+  neither stored nor sent. The Tauri `open_source` command opens only Lawphil pages and E-Library pages in that exact
+  stored form; it checks the raw string as well as the parsed URL, because parsing drops a default `:443`.

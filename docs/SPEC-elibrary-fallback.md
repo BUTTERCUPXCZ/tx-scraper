@@ -1,6 +1,6 @@
 # Spec Delta: Supreme Court E-Library as a fallback source for Republic Acts
 
-Status: approved (2026-12-08). Plan: tasks/sources-expansion-plan.md; tasks: tasks/elibrary-fallback-todo.md.
+Status: implemented (2026-12-08; approved 2026-12-08). Plan: tasks/sources-expansion-plan.md; tasks: tasks/elibrary-fallback-todo.md.
 
 ## Objective
 When a Republic Act in the registry is not on Lawphil, collect it from the Supreme Court E-Library

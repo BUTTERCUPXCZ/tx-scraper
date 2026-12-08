@@ -14,6 +14,7 @@ uv run python -m app.cli jobs [job_id]                 # list jobs, or one job's
 uv run python -m app.cli cancel <job_id>               # from a second terminal; stops before the next item
 uv run python -m app.cli retry <job_id>                # new job for failed/cancelled/interrupted items
 uv run python -m app.cli recover                       # mark crashed jobs interrupted, remove unreferenced raw files
+# collect, batch and retry use the E-Library fallback by themselves (docs/04); there is no separate command.
 uv run pytest -q
 TXDS_API_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))') \
   uv run uvicorn app.main:app --host 127.0.0.1 --port 8765   # startup migrates, takes the runner lock, recovers
