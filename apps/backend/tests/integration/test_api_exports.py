@@ -78,7 +78,8 @@ def test_record_exports_hold_the_exact_stored_text_in_order(client, approved, se
     assert {"schema_version", "document_id", "version_id", "block_type", "section_label", "ordinal", "heading",
             "content", "source_url", "raw_sha256", "fetched_at", "effective_date", "legal_status", "quality_status",
             "review_status", "title_path", "parser_version", "reviewer_label"} <= set(first)
-    assert (first["schema_version"], first["review_status"], first["legal_status"]) == ("1.1", "approved", "unknown")
+    assert (first["schema_version"], first["review_status"], first["legal_status"]) == ("1.2", "approved", "unknown")
+    assert {r["source_key"] for r in rows} == {"lawphil"} and manifest["sources"] == ["lawphil"]
     assert len(first["raw_sha256"]) == 64 and first["fetched_at"]
     assert manifest["record_counts"] == {"documents": 2, "records": len(rows), "links": 0}
     assert manifest["version_ids"] == [approved["G.R. No. 180046"], approved["RA 10863"]]

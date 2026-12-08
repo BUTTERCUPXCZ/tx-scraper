@@ -109,3 +109,29 @@ def test_lawphil_versions_and_items_say_lawphil_and_unfinished_items_say_nothing
     wait_terminal(client, job["job_id"])
     failed = get(client, f"/scraping/jobs/{job['job_id']}/items")["items"][0]
     assert failed["version_id"] is None and failed["source_key"] is None
+
+
+def test_an_approved_e_library_version_is_exported_like_any_other(client, decisions, lawphil, settings):
+    """Task 9: schema 1.2 records carry source_key; the manifest lists the sources used."""
+    import json
+
+    from tests.integration.test_api_exports import export
+
+    ra = decisions["RA 10863"]
+    lawphil.fail[LAWPHIL_PAGE] = 404
+    patch(client, ra, {"fallback_url": FALLBACK})
+    collect(client, ra)
+    version_id = get(client, f"/registry/{ra}")["current_version_id"]
+    review = client.post(f"/api/v1/versions/{version_id}/review", headers=AUTH,
+                         json={"reviewer_label": "M. Santos", "decision": "approved", "reason": None})
+    assert review.status_code == 200, review.text
+
+    view = export(client, [version_id], "jsonl")
+
+    assert view["status"] == "completed", view["error"]
+    manifest = view["manifest"]
+    assert (manifest["schema_version"], manifest["sources"]) == ("1.2", ["elibrary"])
+    assert manifest["documents"][0]["source_url"] == FALLBACK
+    rows = [json.loads(line) for line in (settings.data_dir / view["relative_path"] / "records.jsonl").read_text("utf-8").splitlines()]
+    assert len(rows) == get(client, f"/versions/{version_id}")["section_count"]
+    assert {(r["source_key"], r["source_url"]) for r in rows} == {("elibrary", FALLBACK)}

@@ -174,12 +174,15 @@ for unknown fields. `DocumentView.source_key` is the current version's source (o
 ### Task 9: Export schema 1.2
 **Description:** Records gain `source_key`. The manifest lists the sources used. `SCHEMA_VERSION = "1.2"`.
 **Acceptance criteria:**
-- [ ] Every record has `source_key`; the manifest has `sources: [...]`; other fields are unchanged
-- [ ] An E-Library version that is approved and passes its checks is exported like any other
+- [x] Every record has `source_key`; the manifest has `sources: [...]`; other fields are unchanged
+- [x] An E-Library version that is approved and passes its checks is exported like any other
 **Verification:** `uv run pytest -q tests/unit/test_export_files.py tests/integration/test_api_exports.py`
 **Dependencies:** Task 7
 **Files:** `app/services/export/files.py`, `app/services/export/exports.py`, tests
 **Scope:** S
+**Done 2026-12-08:** 4 new tests + the 1.1 assertion moved to 1.2; full suite 907 passed. `source_key` sits right
+before `source_url` in records, document metadata (manifest `documents`) and Markdown; manifest `sources` is the sorted
+set of keys used. Only `files.py` changed (`exports.py` needed nothing). docs/10 example still says 1.1: Task 12.
 
 ### Task 10: Sources page fallback field
 **Description:** Show and edit the E-Library address in the registry entry form (Acts only), with the API's error
