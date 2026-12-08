@@ -188,12 +188,16 @@ set of keys used. Only `files.py` changed (`exports.py` needed nothing). docs/10
 **Description:** Show and edit the E-Library address in the registry entry form (Acts only), with the API's error
 shown when it is rejected.
 **Acceptance criteria:**
-- [ ] The field saves through `PATCH`, and can be cleared
-- [ ] A rejected URL shows the reason; decisions do not show the field
+- [x] The field saves through `PATCH`, and can be cleared
+- [x] A rejected URL shows the reason; decisions do not show the field
 **Verification:** `pnpm --dir apps/desktop test` (`sources.test.tsx`), `pnpm --dir apps/desktop build`
 **Dependencies:** Task 8
 **Files:** `src/lib/types.ts`, `src/pages/sources.tsx`, `src/pages/sources.test.tsx`
 **Scope:** S
+**Done 2026-12-08:** 4 tests (3 red before the change); desktop 59 passed, build ok. The edit form of an Act has an
+optional "E-Library address" (empty → `null` clears it); rows with an address show an "E-Library fallback" badge. New
+entries don't offer it (POST /registry doesn't accept it). Types also gained `source_key` on versions, documents and
+job items and optional manifest `sources`, used in Task 11. Not checked visually in the running app.
 
 ### Task 11: Source shown in source proof, scraping page and Tauri opener
 **Description:** Source proof names the source and opens the address actually used. Scraping items collected from

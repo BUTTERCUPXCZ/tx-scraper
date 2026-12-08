@@ -28,6 +28,8 @@ export interface RegistryEntry {
   category: string;
   priority: string;
   target_url: string;
+  /** Supreme Court E-Library page, used only when Lawphil answers not found (Acts only). */
+  fallback_url: string | null;
   enabled: boolean;
   collection_state: CollectionState;
   document_id: number | null;
@@ -65,6 +67,8 @@ export interface JobItem {
   status: string;
   attempt_count: number;
   version_id: number | null;
+  /** Source of that version: "lawphil", or "elibrary" when the fallback was used; null without a version. */
+  source_key: string | null;
   error_code: string | null;
   error_message: string | null;
 }
@@ -79,6 +83,8 @@ export interface DocumentSummary {
   priority: string;
   title: string | null;
   current_version_id: number | null;
+  /** Source of the current version (or the newest if none is current). */
+  source_key: string | null;
   version_count: number;
   collection_state: CollectionState;
   review_status: ReviewStatus;
@@ -89,6 +95,7 @@ export interface Version {
   document_id: number;
   is_current: boolean;
   parser_version: string;
+  source_key: string;
   source_url: string;
   fetched_at: string;
   issued_date: string | null;
@@ -172,6 +179,8 @@ export interface ExportManifest {
   export_id: string;
   format: string;
   record_counts: { documents: number; records: number; links: number };
+  /** Sources used (schema 1.2); absent in exports made before it. */
+  sources?: string[];
   files: ExportFile[];
   legal_status_warning: string;
 }

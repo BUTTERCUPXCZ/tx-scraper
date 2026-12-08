@@ -74,4 +74,75 @@ describe("Sources", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/registry/links/1/verify", { reviewer_label: "M. Santos" }));
     localStorage.clear();
   });
+
+  describe("E-Library fallback address", () => {
+    const ELIBRARY = "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014";
+
+    it("saves the address of an Act through PATCH and marks the row", async () => {
+      const api = fakeApi({
+        "GET /registry": page([entry()]),
+        "GET /registry/links": [],
+        "PATCH /registry/1": entry({ fallback_url: ELIBRARY }),
+      });
+      renderPage(<SourcesPage />, api);
+      await userEvent.click(await screen.findByRole("button", { name: "Edit RA 10863" }));
+      await userEvent.type(screen.getByLabelText(/E-Library address/), ELIBRARY);
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/registry/1", {
+        target_url: entry().target_url, priority: "P0", fallback_url: ELIBRARY,
+      }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("clears the address when the field is emptied", async () => {
+      const api = fakeApi({
+        "GET /registry": page([entry({ fallback_url: ELIBRARY })]),
+        "GET /registry/links": [],
+        "PATCH /registry/1": entry(),
+      });
+      renderPage(<SourcesPage />, api);
+      const row = (await screen.findByText("RA 10863")).closest("tr")!;
+      expect(within(row).getByText("E-Library fallback")).toBeInTheDocument();
+      await userEvent.click(within(row).getByRole("button", { name: "Edit RA 10863" }));
+      const field = screen.getByLabelText(/E-Library address/);
+      expect(field).toHaveValue(ELIBRARY);
+      await userEvent.clear(field);
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/registry/1", expect.objectContaining({ fallback_url: null })));
+    });
+
+    it("shows the backend's reason when the address is refused", async () => {
+      const api = fakeApi({
+        "GET /registry": page([entry()]),
+        "GET /registry/links": [],
+        "PATCH /registry/1": apiError(400, "invalid_registry_entry", "path not allowed: 'https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/1/1'"),
+      });
+      renderPage(<SourcesPage />, api);
+      await userEvent.click(await screen.findByRole("button", { name: "Edit RA 10863" }));
+      await userEvent.type(screen.getByLabelText(/E-Library address/), "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/1/1");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText(/path not allowed/)).toBeInTheDocument();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("is not offered for decisions or for new entries", async () => {
+      const decision = entry({ id: 2, document_type: "decision", identifier: "G.R. No. 180046" });
+      const api = fakeApi({
+        "GET /registry": page([decision]),
+        "GET /registry/links": [],
+        "PATCH /registry/2": decision,
+      });
+      renderPage(<SourcesPage />, api);
+      await userEvent.click(await screen.findByRole("button", { name: "Edit G.R. No. 180046" }));
+      expect(screen.queryByLabelText(/E-Library address/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/registry/2", { target_url: decision.target_url, priority: decision.priority }));
+
+      await userEvent.click(screen.getByRole("button", { name: /Add entry/ }));
+      expect(screen.queryByLabelText(/E-Library address/)).not.toBeInTheDocument();
+    });
+  });
 });
