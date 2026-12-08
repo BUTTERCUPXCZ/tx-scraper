@@ -25,5 +25,6 @@ class JobItemView(BaseModel):
     status: str
     attempt_count: int
     version_id: int | None
+    source_key: str | None = None  # source of that version; None while the item has none
     error_code: str | None
     error_message: str | None

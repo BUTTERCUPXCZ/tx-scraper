@@ -14,6 +14,7 @@ from app.exceptions.collection import CollectionError
 from app.exceptions.jobs import JobError
 from app.infrastructure.database.engine import create_session_factory, create_sqlite_engine
 from app.infrastructure.database.migrations import upgrade_to_head
+from app.infrastructure.scrapers.elibrary.adapter import ElibraryScraper
 from app.infrastructure.scrapers.lawphil.adapter import LawphilScraper
 from app.infrastructure.storage.raw_store import RawArtifactStore
 from app.infrastructure.storage.runner_lock import RunnerBusyError, runner_lock
@@ -26,8 +27,9 @@ from app.services.scraping.recovery import RecoveryService
 
 
 
-def main(argv: list[str] | None = None, scraper: Scraper | None = None) -> int:
-    """`scraper` is injectable so tests can run `collect` without the network."""
+def main(argv: list[str] | None = None, scraper: Scraper | None = None, fallback_scraper: Scraper | None = None) -> int:
+    """`scraper` (Lawphil) and `fallback_scraper` (E-Library) are injectable so tests can run `collect` without the
+    network; with an injected `scraper` the fallback is only what the test passes."""
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="apply database migrations")
@@ -64,10 +66,14 @@ def main(argv: list[str] | None = None, scraper: Scraper | None = None) -> int:
             print(" ".join(f"{key}={value}" for key, value in asdict(report).items()))
         elif args.command in ("collect", "batch", "retry"):
             if scraper is not None:
-                return _run_with_scraper(args, settings, session_factory, scraper)
+                return _run_with_scraper(args, settings, session_factory, scraper, fallback_scraper)
             lawphil = LawphilScraper.create()
             try:
-                return _run_with_scraper(args, settings, session_factory, lawphil)
+                elibrary = ElibraryScraper.create()
+                try:
+                    return _run_with_scraper(args, settings, session_factory, lawphil, elibrary)
+                finally:
+                    elibrary.close()
             finally:
                 lawphil.close()
         else:
@@ -80,12 +86,15 @@ def main(argv: list[str] | None = None, scraper: Scraper | None = None) -> int:
     return 0
 
 
-def _run_with_scraper(args, settings: Settings, session_factory: sessionmaker[Session], scraper: Scraper) -> int:
-    if args.command == "collect":
-        return _collect(args.identifier, settings, session_factory, scraper)
-    jobs = ScrapingJobService(
-        session_factory, CollectDocumentService(session_factory, scraper, RawArtifactStore(settings.raw_dir))
+def _run_with_scraper(
+    args, settings: Settings, session_factory: sessionmaker[Session], scraper: Scraper, fallback: Scraper | None
+) -> int:
+    collector = CollectDocumentService(
+        session_factory, scraper, RawArtifactStore(settings.raw_dir), fallback_scraper=fallback
     )
+    if args.command == "collect":
+        return _collect(args.identifier, session_factory, collector)
+    jobs = ScrapingJobService(session_factory, collector)
     with runner_lock(settings.runner_lock_path):
         _print_recovery(RecoveryService(session_factory, settings.raw_dir).recover(), quiet=True)
         if args.command == "retry":
@@ -145,13 +154,12 @@ def _print_recovery(report, quiet: bool) -> None:
         )
 
 
-def _collect(identifier: str, settings: Settings, session_factory: sessionmaker[Session], scraper: Scraper) -> int:
+def _collect(identifier: str, session_factory: sessionmaker[Session], service: CollectDocumentService) -> int:
     with session_factory() as session:
         ids = RegistryRepository(session).entry_ids_by_identifier(identifier)
     if len(ids) != 1:
         print(f"error: {len(ids)} registry entries named {identifier!r}", file=sys.stderr)
         return 1
-    service = CollectDocumentService(session_factory, scraper, RawArtifactStore(settings.raw_dir))
     try:
         result = asyncio.run(service.collect(ids[0]))
     except CollectionError as exc:

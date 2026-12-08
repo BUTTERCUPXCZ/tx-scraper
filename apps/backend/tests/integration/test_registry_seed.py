@@ -40,6 +40,11 @@ def test_project_seed_files_are_valid_and_complete():
         "core_customs", "trade_taxation", "agri_import_export", "regulated_commodities", "export_ecozones",
     }
     assert {"RA 7042", "RA 11647"} <= {e.identifier for e in seed.entries}
+    assert {s.key: s.allowed_hosts for s in seed.sources} == {
+        "lawphil": ["lawphil.net"], "elibrary": ["elibrary.judiciary.gov.ph"],
+    }
+    # every Act is on Lawphil today; a fallback address is recorded only for one that is not (docs/SPEC-elibrary-fallback.md)
+    assert all(e.fallback_url is None for e in seed.entries)
 
 
 # -- seeding ----------------------------------------------------------------------------------
@@ -51,10 +56,10 @@ def test_seeding_twice_inserts_once(session_factory):
     first = service.seed(project_seed())
     second = service.seed(project_seed())
 
-    assert (first.sources_added, first.entries_added, first.links_added) == (1, 37, 16)
+    assert (first.sources_added, first.entries_added, first.links_added) == (2, 37, 16)
     assert (second.sources_added, second.entries_added, second.links_added) == (0, 0, 0)
     assert (second.entries_kept, second.links_kept) == (37, 16)
-    assert count(session_factory, Source) == 1
+    assert count(session_factory, Source) == 2
     assert count(session_factory, LawRegistry) == 37
     assert count(session_factory, RegistryLink) == 16
 
@@ -105,6 +110,58 @@ def test_decision_entries_are_accepted():
     assert RegistrySeed.model_validate(data).entries[-1].document_type == "decision"
 
 
+# -- E-Library fallback address ---------------------------------------------------------------
+
+ELIBRARY_RA_10863 = "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014"
+
+
+def _seed_with_fallback(identifier: str = "RA 10863", url: str = ELIBRARY_RA_10863) -> RegistrySeed:
+    data = copy.deepcopy(raw_seed())
+    next(e for e in data["entries"] if e["identifier"] == identifier)["fallback_url"] = url
+    return RegistrySeed.model_validate(data)
+
+
+def fallback_of(session_factory, identifier: str) -> str | None:
+    with session_factory() as session:
+        return session.scalar(select(LawRegistry.fallback_url).where(LawRegistry.identifier == identifier))
+
+
+def test_a_new_entry_gets_its_fallback_address(session_factory):
+    RegistrySeedService(session_factory).seed(_seed_with_fallback())
+    assert fallback_of(session_factory, "RA 10863") == ELIBRARY_RA_10863
+    assert fallback_of(session_factory, "RA 9280") is None
+
+
+def test_fallback_url_is_normalized_like_any_allowed_url():
+    seed = _seed_with_fallback(url="https://ELibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014#x")
+    assert next(e for e in seed.entries if e.identifier == "RA 10863").fallback_url == ELIBRARY_RA_10863
+
+
+def test_reseeding_never_changes_an_existing_entrys_fallback(session_factory):
+    """Existing entries are never updated (user choices win): a fallback the user set or cleared survives, and an
+    address added to the seed later does not reach an entry already in the registry."""
+    service = RegistrySeedService(session_factory)
+    service.seed(_seed_with_fallback())
+    with session_factory.begin() as session:
+        session.execute(update(LawRegistry).where(LawRegistry.identifier == "RA 10863").values(fallback_url=None))
+    service.seed(_seed_with_fallback())
+    service.seed(_seed_with_fallback("RA 9280", "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/1"))
+    assert fallback_of(session_factory, "RA 10863") is None
+    assert fallback_of(session_factory, "RA 9280") is None
+
+
+def test_a_decision_cannot_have_a_fallback_address():
+    data = copy.deepcopy(raw_seed())
+    data["entries"].append({
+        "source_key": "lawphil", "jurisdiction": "PH", "document_type": "decision", "identifier": "G.R. No. 180046",
+        "year": 2009, "category": "core_customs", "priority": "P1",
+        "target_url": "https://lawphil.net/judjuris/juri2009/apr2009/gr_180046_2009.html",
+        "fallback_url": ELIBRARY_RA_10863,
+    })
+    with pytest.raises(ValidationError, match="Republic Acts"):
+        RegistrySeed.model_validate(data)
+
+
 # -- rejected seeds ---------------------------------------------------------------------------
 
 
@@ -124,7 +181,16 @@ def _mutated(change) -> dict:
         pytest.param(lambda d: d["entries"][0].update(category="customs"), id="category"),
         pytest.param(lambda d: d["entries"][0].update(priority="P3"), id="priority"),
         pytest.param(lambda d: d["entries"][0].update(identifier="R.A. 10863"), id="identifier-format"),
-        pytest.param(lambda d: d["entries"][0].update(source_key="elibrary"), id="unknown-source"),
+        pytest.param(lambda d: d["entries"][0].update(source_key="nope"), id="unknown-source"),
+        # the E-Library is a fallback only: an entry's primary address stays on Lawphil
+        pytest.param(lambda d: d["entries"][0].update(source_key="elibrary"), id="elibrary-as-primary-source"),
+        pytest.param(lambda d: d["entries"][0].update(fallback_url="https://lawphil.net/statutes/repacts/ra2016/ra_10863_2016.html"), id="fallback-not-elibrary"),
+        pytest.param(lambda d: d["entries"][0].update(fallback_url="https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/1/68014"), id="fallback-decision-category"),
+        pytest.param(lambda d: d["entries"][0].update(fallback_url="http://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014"), id="fallback-http"),
+        pytest.param(
+            lambda d: (d["entries"][0].update(fallback_url=ELIBRARY_RA_10863), d.update(sources=[s for s in d["sources"] if s["key"] != "elibrary"])),
+            id="fallback-without-elibrary-source",
+        ),
         pytest.param(lambda d: d["entries"][0].update(surprise=True), id="unknown-field"),
         pytest.param(lambda d: d["entries"].append(dict(d["entries"][0])), id="duplicate-entry"),
         pytest.param(lambda d: d["links"].append({"source": "RA 1", "relationship": "amends", "target": "RA 8424"}), id="link-unknown-act"),

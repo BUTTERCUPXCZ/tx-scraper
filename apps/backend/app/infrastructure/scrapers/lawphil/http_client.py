@@ -1,6 +1,7 @@
 # Copied from CaseLens backend/caselens/infrastructure/lawphil/http_client.py @ f6b28a5 (2026-10-29).
 # Changes: import paths; removed `from_settings` (its CaseLens `Settings` pulls in AI modules);
-# added `get_raw` and its helpers (this project's code; `get_text` is unchanged).
+# added `get_raw` and its helpers (this project's code; `get_text` is unchanged); `get_raw` takes the source's URL
+# policy and name, so the E-Library fetcher reuses it (defaults: Lawphil, unchanged behaviour).
 import random
 import time
 from collections.abc import Callable
@@ -44,8 +45,12 @@ class ThrottledPageClient:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         jitter: Callable[[], float] = lambda: random.uniform(0.0, 0.5),
+        url_check: Callable[[str], str] = check_lawphil_url,
+        source_name: str = "Lawphil",
     ) -> None:
         self._client = client
+        self._url_check = url_check  # applied to the requested URL and to every redirect hop (docs/11)
+        self._source_name = source_name
         self._min_interval = min_interval
         self._max_retries = max_retries
         self._sleep = sleep
@@ -54,9 +59,9 @@ class ThrottledPageClient:
         self._last_request_at: float | None = None
 
     def get_raw(self, url: str) -> ScrapeResult:
-        """Original bytes of one Lawphil page. Redirects are followed by hand so each hop passes
-        the URL policy; the body is capped at MAX_BODY_BYTES. Raises a `ScrapeError` subclass."""
-        requested = check_lawphil_url(url)
+        """Original bytes of one page. Redirects are followed by hand so each hop passes the
+        source's URL policy; the body is capped at MAX_BODY_BYTES. Raises a `ScrapeError` subclass."""
+        requested = self._url_check(url)
         current = requested
         for _ in range(MAX_REDIRECTS + 1):
             status, headers, body = self._fetch_with_retries(current)
@@ -64,10 +69,10 @@ class ThrottledPageClient:
                 location = headers.get("location")
                 if not location:
                     raise scraping.SourceUnavailableError(f"{current} redirected without Location")
-                current = check_lawphil_url(urljoin(current, location))
+                current = self._url_check(urljoin(current, location))
                 continue
             if status == 404:
-                raise scraping.SourceNotFoundError(f"Lawphil has no page at {current}")
+                raise scraping.SourceNotFoundError(f"{self._source_name} has no page at {current}")
             if status != 200:
                 raise scraping.SourceUnavailableError(f"{current} returned HTTP {status}")
             return ScrapeResult(requested, current, body, headers.get("content-type", ""), status)
@@ -84,7 +89,7 @@ class ThrottledPageClient:
                 if problem.retry_after is not None and problem.retry_after > MAX_RETRY_AFTER_SECONDS:
                     # Waiting less than the server asked would bypass its rate limit (AGENTS.md); stop instead.
                     raise scraping.RateLimitedError(
-                        f"{url}: Lawphil asked to wait {problem.retry_after:.0f} s ({last_problem})"
+                        f"{url}: {self._source_name} asked to wait {problem.retry_after:.0f} s ({last_problem})"
                     ) from problem
                 delay = problem.retry_after if problem.retry_after is not None else 2**attempt
             if attempt < self._max_retries:

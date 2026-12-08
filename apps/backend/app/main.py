@@ -13,6 +13,7 @@ from app.controllers import documents, errors, exports, health, jobs, registry, 
 from app.dependencies.api import require_token
 from app.infrastructure.database.engine import create_session_factory, create_sqlite_engine
 from app.infrastructure.database.migrations import upgrade_to_head
+from app.infrastructure.scrapers.elibrary.adapter import ElibraryScraper
 from app.infrastructure.scrapers.lawphil.adapter import LawphilScraper
 from app.infrastructure.storage.raw_store import RawArtifactStore
 from app.infrastructure.storage.runner_lock import runner_lock
@@ -40,6 +41,7 @@ def create_app(
     api_token: str | None = None,
     scraper: Scraper | None = None,
     shutdown_grace_seconds: float = SHUTDOWN_GRACE_SECONDS,
+    fallback_scraper: Scraper | None = None,
 ) -> FastAPI:
     """Arguments are for tests; the launcher configures everything through the environment."""
 
@@ -59,12 +61,14 @@ def create_app(
             app.state.exports = ExportService(session_factory, resolved.exports_dir)
             if interrupted := app.state.exports.recover():
                 log.warning("startup recovery: %d interrupted export(s) marked failed", interrupted)
-            lawphil = scraper
-            if lawphil is None:
+            lawphil, elibrary = scraper, fallback_scraper
+            if lawphil is None:  # an injected Lawphil (tests) comes with only the fallback the test passes
                 lawphil = LawphilScraper.create()
                 stack.callback(lawphil.close)
+                elibrary = ElibraryScraper.create()
+                stack.callback(elibrary.close)
             raw_store = RawArtifactStore(resolved.raw_dir)
-            collector = CollectDocumentService(session_factory, lawphil, raw_store)
+            collector = CollectDocumentService(session_factory, lawphil, raw_store, fallback_scraper=elibrary)
             app.state.catalog = CatalogService(session_factory, raw_store)
             app.state.registry_entries = RegistryEntryService(session_factory)
             app.state.reviews = ReviewService(session_factory)

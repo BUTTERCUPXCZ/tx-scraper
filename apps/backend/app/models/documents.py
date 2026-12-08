@@ -48,6 +48,7 @@ class DocumentVersion(CreatedAt, Base):
     parser_version: Mapped[str] = mapped_column(String(64))
     full_text: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(Text)
+    source_key: Mapped[str] = mapped_column(String(64), default="lawphil", server_default="lawphil")  # SOURCE_KEYS
     fetched_at: Mapped[datetime] = mapped_column(UtcDateTime)
     legal_status: Mapped[str] = mapped_column(String(16), default="unknown")
     issued_date: Mapped[date | None] = mapped_column(Date)

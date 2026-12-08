@@ -80,48 +80,78 @@ slips listed (2 on Lawphil, 7 on the E-Library). Verified the test fails on an u
 implements `Scraper` with its own client: 1 s spacing, 30 s timeout, 3 retries, 20 MiB limit, 5 checked redirects,
 no cookies.
 **Acceptance criteria:**
-- [ ] Every existing Lawphil adapter and characterization test passes unchanged
-- [ ] With `httpx.MockTransport`: a redirect to another host fails `url_not_allowed`; 404 → `not_found`;
+- [x] Every existing Lawphil adapter and characterization test passes unchanged
+- [x] With `httpx.MockTransport`: a redirect to another host fails `url_not_allowed`; 404 → `not_found`;
       429 with `Retry-After` is retried
-- [ ] A `Set-Cookie` response is not sent back: the next request has no `Cookie` header
+- [x] A `Set-Cookie` response is not sent back: the next request has no `Cookie` header
 **Verification:** `uv run pytest -q tests/unit/test_lawphil_adapter.py tests/unit/test_elibrary_adapter.py tests/characterization`
 **Dependencies:** Task 1
 **Files:** `app/infrastructure/scrapers/lawphil/http_client.py`, `app/infrastructure/scrapers/elibrary/adapter.py`,
 `tests/unit/test_elibrary_adapter.py`
 **Scope:** M
+**Done 2026-12-08:** 12 tests; full suite 865 passed. `ThrottledPageClient` gained `url_check`/`source_name` (defaults =
+Lawphil, unchanged). Cookies refused by a `CookiePolicy` on the E-Library client only; Lawphil's client is unchanged.
 
 ### Task 6: Migration 0008 + seed
 **Description:** Add `law_registry.fallback_url` (nullable) and `document_versions.source_key` (not null, default
 `lawphil`). Seed the `elibrary` source and accept an optional `fallback_url` per Act.
 **Acceptance criteria:**
-- [ ] Upgrading a populated database keeps all rows; existing versions read `source_key = lawphil`
-- [ ] The seed adds the `elibrary` source once (idempotent) and keeps user-edited `fallback_url` on reseed
-- [ ] The seed rejects a `fallback_url` on a decision, or one that fails `check_elibrary_url`
+- [x] Upgrading a populated database keeps all rows; existing versions read `source_key = lawphil`
+- [x] The seed adds the `elibrary` source once (idempotent) and keeps user-edited `fallback_url` on reseed
+- [x] The seed rejects a `fallback_url` on a decision, or one that fails `check_elibrary_url`
 **Verification:** `uv run pytest -q tests/integration/test_migrations.py tests/integration/test_registry_seed.py`
 **Dependencies:** Task 1
-**Files:** `migrations/versions/0008_elibrary_fallback.py`, `app/models/{registry,documents}.py`,
-`app/dto/registry_seed.py`, `app/services/registry/seed.py`, `configs/law_registry.json`
+**Files:** `migrations/versions/0008_elibrary_fallback.py`, `app/models/{registry,documents,vocabulary}.py`,
+`app/dto/registry_seed.py`, `app/repositories/registry.py`, `configs/law_registry.json`
 **Scope:** M
+**Done 2026-12-08:** 10 new/changed tests; full suite 875 passed. Rehearsed on snapshot copies of both real databases
+(CLI 913 rows, desktop 3032 rows): rows identical, versions read `lawphil`, integrity ok, no FK violations.
+`source_key` has no DB CHECK (would need a rebuild of document_versions); validated in code via `SOURCE_KEYS` (Task 7).
+Reseeding never updates existing entries, so a fallback reaches an existing entry only through the API/UI (Task 8).
 
 ### Task 7: Fallback in collection + provenance
 **Description:** `CollectDocumentService` holds one scraper per source. On `SourceNotFoundError` from Lawphil, with a
 `fallback_url`, it fetches from the E-Library, extracts with the E-Library parser and checks, and stores
 `source_key`. `CollectionResult` and job items carry the source used.
 **Acceptance criteria:**
-- [ ] Lawphil 404 + fallback → `collected`, `source_key = elibrary`, all checks pass (fake scrapers + fixture)
-- [ ] Lawphil 404, no fallback → `not_found`; Lawphil 429/5xx/timeout → that error, with zero E-Library requests
-- [ ] The API (`main.py`) and CLI build and close both scrapers
+- [x] Lawphil 404 + fallback → `collected`, `source_key = elibrary`, all checks pass (fake scrapers + fixture)
+- [x] Lawphil 404, no fallback → `not_found`; Lawphil 429/5xx/timeout → that error, with zero E-Library requests
+- [x] The API (`main.py`) and CLI build and close both scrapers
 **Verification:** `uv run pytest -q tests/integration/test_collect_statute.py tests/integration/test_cli_jobs.py`
 **Dependencies:** Tasks 3, 5, 6
 **Files:** `app/services/collection/{collect_document,extraction}.py`, `app/repositories/documents.py`,
 `app/main.py`, `app/cli.py`, `tests/integration/test_collect_elibrary_fallback.py`
 **Scope:** M (6 files; split the wiring of `main.py`/`cli.py` into its own task if it grows)
+**Done 2026-12-08:** 16 tests in `test_collect_elibrary_fallback.py`; full suite 891 passed. Mutation checks: falling
+back on any Lawphil error fails 4 tests; Lawphil readers on E-Library pages fail 3. Job items reach the source through
+`version_id` (no new column); showing it in the job item API is left to Task 8/11. Also touched `app/dto/collection.py`.
 
 ## Checkpoint 2
-- [ ] All tests pass; fresh and populated data dirs migrate
-- [ ] Manual (throwaway data dir): broken Lawphil URL + RA 10863 E-Library address → collected via the CLI with
+- [x] All tests pass; fresh and populated data dirs migrate
+- [x] Manual (throwaway data dir): broken Lawphil URL + RA 10863 E-Library address → collected via the CLI with
       `source_key = elibrary`
 - [ ] Review with human
+**Done 2026-12-08:** ~/txds-data backed up to ~/txds-data-backup-2026-12-08 and upgraded to 0008 (integrity ok);
+`collect "RA 10863"` there → unchanged, lawphil (1 request). Throwaway copy with a missing Lawphil page → collected,
+`source_key=elibrary`, 315 sections, all 7 checks pass (2 requests). Live bytes differ from the fixture only in a
+per-visit `csrf_test_name` inside a script → **every E-Library re-collection gets a new raw hash, so it becomes a new
+version instead of `unchanged`.** Needs the owner's decision before Phase 3.
+
+### Task 7b: Same E-Library text is `unchanged`
+**Description:** E-Library pages carry a per-visit `csrf_test_name` in a script, so every fetch has new raw bytes
+(found at Checkpoint 2). For `source_key = elibrary` only: when the document's newest version is an E-Library version
+with the same parser version, the same normalized-text hash and checks by the current validator, the collection is
+`unchanged` (or `quarantined` with its earlier failures) and nothing is stored, not even the raw file. Lawphil keeps its
+rule: a layout-only change is a new version.
+**Acceptance criteria:**
+- [x] Re-collecting an E-Library page whose token changed → `unchanged`, same version id, no new version or raw file
+- [x] An E-Library page with one changed character of text → a new version
+- [x] A Lawphil page with a layout-only change still becomes a new version
+**Verification:** `uv run pytest -q tests/integration/test_collect_elibrary_fallback.py tests/integration/test_collect_statute.py`
+**Dependencies:** Task 7
+**Files:** `app/services/collection/collect_document.py`, `app/repositories/documents.py`, the fallback test
+**Scope:** S
+**Done 2026-12-08:** 4 tests; full suite 894 passed. Mutation: applying the rule to Lawphil fails the layout-only test.
 
 ## Phase 3: API, export, UI, docs
 
@@ -129,12 +159,17 @@ no cookies.
 **Description:** `RegistryEntryView`/`RegistryEntryUpdate` gain `fallback_url` (validated, Acts only). Version and
 job-item views gain `source_key`.
 **Acceptance criteria:**
-- [ ] `PATCH /registry/{id}` sets and clears `fallback_url`; an invalid URL → 422 with the policy reason
-- [ ] Document and version responses include `source_key`
+- [x] `PATCH /registry/{id}` sets and clears `fallback_url`; an invalid URL → 422 with the policy reason
+- [x] Document and version responses include `source_key`
 **Verification:** `uv run pytest -q tests/integration/test_api_catalog.py tests/integration/test_api_jobs.py`
 **Dependencies:** Task 7
 **Files:** `app/dto/catalog.py`, `app/services/registry/entries.py`, `app/repositories/catalog.py`, API tests
 **Scope:** M
+**Done 2026-12-08:** 9 tests in `test_api_elibrary_fallback.py`; full suite 903 passed. An invalid address answers
+**400 `invalid_registry_entry`** with the policy reason in `message` (the existing PATCH convention), not 422; 422 stays
+for unknown fields. `DocumentView.source_key` is the current version's source (or the newest's if none is current).
+`JobItemView.source_key` comes from the item's version (null without one). Also touched `app/dto/jobs.py`,
+`app/repositories/jobs.py`, `app/services/scraping/jobs.py`, `app/services/catalog/queries.py`. Desktop types: Task 10.
 
 ### Task 9: Export schema 1.2
 **Description:** Records gain `source_key`. The manifest lists the sources used. `SCHEMA_VERSION = "1.2"`.

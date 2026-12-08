@@ -8,6 +8,7 @@ from app.dto.document_blocks import Block
 from app.dto.validation import CheckResult
 from app.interfaces.raw_store import StoredArtifact
 from app.models import Document, DocumentSection, DocumentVersion, RawArtifact, ValidationResult
+from app.models.vocabulary import SOURCE_KEYS
 from app.repositories.check_runs import newest_run
 
 
@@ -46,6 +47,15 @@ class DocumentRepository:
             )
         )
 
+    def newest_version(self, registry_id: int) -> DocumentVersion | None:
+        return self._session.scalar(
+            select(DocumentVersion).join(Document, Document.id == DocumentVersion.document_id)
+            .where(Document.registry_id == registry_id).order_by(DocumentVersion.id.desc()).limit(1)
+        )
+
+    def raw_sha256(self, raw_artifact_id: int) -> str:
+        return self._session.scalar(select(RawArtifact.sha256).where(RawArtifact.id == raw_artifact_id))
+
     def add_version(
         self,
         document: Document,
@@ -57,13 +67,17 @@ class DocumentRepository:
         issued_date: date | None,
         content_hash: str,
         make_current: bool = True,
+        source_key: str = "lawphil",
     ) -> int:
+        if source_key not in SOURCE_KEYS:  # no DB CHECK on this column (migration 0008)
+            raise ValueError(f"unknown source {source_key!r}")
         version = DocumentVersion(
             document_id=document.id,
             raw_artifact_id=raw_artifact_id,
             parser_version=parser_version,
             full_text="\n".join(block.content for block in blocks),
             source_url=source_url,
+            source_key=source_key,
             fetched_at=fetched_at,
             issued_date=issued_date,
             content_hash=content_hash,
