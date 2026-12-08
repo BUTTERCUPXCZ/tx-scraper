@@ -1,0 +1,2 @@
+# file  sha256  bytes  fetched_at_utc  final_url  (one request with curl, no redirect, no cookies sent; robots.txt 404 on 2026-12-08)
+ra_10863_2016.html  f4062f1d2cd041c244675109deb6947d5f32a2d85d721c966becf2dbdca21dcc  346632  2026-12-08T05:04:59+00:00  https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014

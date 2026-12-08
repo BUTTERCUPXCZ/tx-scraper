@@ -62,9 +62,14 @@ def integrity(expected_sha256: str, stored_sha256: str) -> CheckResult:
 
 
 def act_coverage(html: str, blocks: Sequence[Block]) -> CheckResult:
-    """Section numbers counted from the plain text of each <p> (labels at paragraph start, plus `SEC. N.` glued
-    mid-paragraph) must equal the parser's sections, in order. Numbering gaps inside a hierarchy run only warn."""
-    independent = independent_section_numbers(html)
+    """Lawphil page: section numbers counted from the plain text of each <p> (labels at paragraph start, plus
+    `SEC. N.` glued mid-paragraph) must equal the parser's sections, in order."""
+    return coverage_against(independent_section_numbers(html), blocks)
+
+
+def coverage_against(independent: list[int], blocks: Sequence[Block]) -> CheckResult:
+    """Section numbers read independently from the page must equal the parser's sections, in order (quoted sections
+    of an amending Act excepted, see _quoted_sections). Numbering gaps inside a hierarchy run only warn."""
     parsed = [(_number(b.section_label), tuple(b.title_path[:1])) for b in blocks if b.block_type == "section"]
     numbers = [n for n, _ in parsed]
     if numbers != independent and (quoted := _quoted_sections(blocks, numbers, independent)) is not None:
@@ -109,9 +114,14 @@ def _quoted_sections(blocks: Sequence[Block], numbers: list[int], independent: l
 
 
 def act_fidelity(html: str, blocks: Sequence[Block]) -> CheckResult:
-    """The page's text as a browser shows it (main block, minus <cite> watermarks, scripts and the footer) equals
-    the stored text; only whitespace is normalized (docs/08), so every number and negation is compared."""
-    source = _squash(independent_act_text(html))
+    """Lawphil page: the text as a browser shows it (main block, minus <cite> watermarks, scripts and the footer)."""
+    return fidelity_against(independent_act_text(html), blocks)
+
+
+def fidelity_against(source_text: str, blocks: Sequence[Block]) -> CheckResult:
+    """The page's own text equals the stored text; only whitespace is normalized (docs/08), so every number and
+    negation is compared."""
+    source = _squash(source_text)
     stored = _squash("".join(b.content for b in blocks))
     if source == stored:
         return passed("fidelity", characters=len(stored))
