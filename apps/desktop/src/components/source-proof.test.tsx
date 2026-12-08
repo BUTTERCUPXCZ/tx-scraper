@@ -44,4 +44,35 @@ describe("SourceProof", () => {
     expect(screen.queryByRole("button", { name: /Open on Lawphil/ })).not.toBeInTheDocument();
     await waitFor(() => expect(invoke).not.toHaveBeenCalled());
   });
+
+  describe("E-Library fallback", () => {
+    const elibrary = "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/68014";
+
+    it("names the E-Library and opens the address actually used", async () => {
+      invoke.mockResolvedValue(undefined);
+      renderPage(<SourceProof version={version({ source_key: "elibrary", source_url: elibrary })} />,
+        fakeApi({ "GET /versions/11/validations": passing }));
+      await screen.findByText(/every blocking check passed/);
+      expect(screen.getByText(/Downloaded from the Supreme Court E-Library on/)).toBeInTheDocument();
+      expect(screen.getByText(/Lawphil had no page for this law/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Open on Lawphil/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /Open on E-Library/ }));
+      expect(invoke).toHaveBeenCalledWith("open_source", { url: elibrary });
+    });
+
+    it("offers no browser button for an E-Library address outside the allowed pages", async () => {
+      renderPage(<SourceProof version={version({ source_key: "elibrary", source_url: "https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/1/68014" })} />,
+        fakeApi({ "GET /versions/11/validations": passing }));
+      await screen.findByText(/every blocking check passed/);
+      expect(screen.getByText(/Downloaded from the Supreme Court E-Library on/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Open on/ })).not.toBeInTheDocument();
+    });
+
+    it("never offers to open a Lawphil-looking address under the E-Library's name", async () => {
+      renderPage(<SourceProof version={version({ source_key: "elibrary", source_url: url })} />,
+        fakeApi({ "GET /versions/11/validations": passing }));
+      await screen.findByText(/every blocking check passed/);
+      expect(screen.queryByRole("button", { name: /Open on/ })).not.toBeInTheDocument();
+    });
+  });
 });

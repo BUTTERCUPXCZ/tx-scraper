@@ -11,6 +11,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -216,7 +217,14 @@ function JobDetail({ jobId, onRetried }: { jobId: number; onRetried: (jobId: num
                         {page.items.map((item) => (
                           <TableRow key={item.item_id}>
                             <TableCell className="font-medium">{item.identifier}</TableCell>
-                            <TableCell><StatusBadge status={item.status} /></TableCell>
+                            <TableCell>
+                              <StatusBadge status={item.status} />
+                              {item.source_key === "elibrary" && (
+                                <Badge variant="outline" className="ml-2" title="Lawphil had no page; collected from the Supreme Court E-Library">
+                                  from E-Library
+                                </Badge>
+                              )}
+                            </TableCell>
                             <TableCell className="text-right tabular-nums">{item.attempt_count}</TableCell>
                             <TableCell className="max-w-md truncate text-sm text-muted-foreground" title={item.error_message ?? undefined}>
                               {item.error_code && `${item.error_code}: ${item.error_message ?? ""}`}

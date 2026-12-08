@@ -203,13 +203,18 @@ job items and optional manifest `sources`, used in Task 11. Not checked visually
 **Description:** Source proof names the source and opens the address actually used. Scraping items collected from
 the fallback say "from E-Library". The Tauri `open_source` also allows E-Library `showdocs` pages.
 **Acceptance criteria:**
-- [ ] Source proof shows "Supreme Court E-Library" for `source_key = elibrary`, and Lawphil otherwise
-- [ ] `open_source` accepts only `https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/<n>/<id>`, besides Lawphil;
+- [x] Source proof shows "Supreme Court E-Library" for `source_key = elibrary`, and Lawphil otherwise
+- [x] `open_source` accepts only `https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/<n>/<id>`, besides Lawphil;
       the Rust tests cover the same rejection list as Task 1
 **Verification:** `pnpm --dir apps/desktop test`, `cd apps/desktop/src-tauri && cargo test`
 **Dependencies:** Task 8
 **Files:** `src/components/source-proof.tsx` (+ test), `src/pages/scraping.tsx` (+ test), `src-tauri/src/source_link.rs`
 **Scope:** M
+**Done 2026-12-08:** desktop 63 passed (4 new, all red first), build ok; Rust 8 passed (new E-Library test with the
+Task 1 rejection list plus uppercase host, fragment and `./`). Opener allows only category `2` (Republic Acts), the same
+as the backend policy, not any `<n>`. The raw prefix and `href === raw` are checked because URL parsing drops a default
+`:443`; a mutation without them fails the Rust test. The source name follows `source_key`; the button appears only for
+an address of that same site. Also touched `src/lib/open-source.ts`. Not checked visually in the running app.
 
 ### Task 12: Docs and spec status
 **Description:** Update the contracts that changed and mark the spec implemented.
