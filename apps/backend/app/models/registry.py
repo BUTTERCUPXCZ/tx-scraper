@@ -39,6 +39,8 @@ class LawRegistry(CreatedAt, Base):
     category: Mapped[str] = mapped_column(String(32))
     expected_title: Mapped[str | None] = mapped_column(Text)
     target_url: Mapped[str] = mapped_column(Text)
+    # E-Library page used only when Lawphil answers not found (docs/SPEC-elibrary-fallback.md); Acts only.
+    fallback_url: Mapped[str | None] = mapped_column(Text)
     priority: Mapped[str] = mapped_column(String(2))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 

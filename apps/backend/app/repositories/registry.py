@@ -49,6 +49,7 @@ class RegistryRepository:
             category=entry.category,
             expected_title=entry.expected_title,
             target_url=entry.target_url,
+            fallback_url=entry.fallback_url,
             priority=entry.priority,
             enabled=entry.enabled,
         )

@@ -74,6 +74,12 @@ class CatalogRepository:
         )
         return dict(rows.all())
 
+    def version_source_keys(self, version_ids: Sequence[int]) -> dict[int, str]:
+        rows = self._session.execute(
+            select(DocumentVersion.id, DocumentVersion.source_key).where(DocumentVersion.id.in_(version_ids))
+        )
+        return dict(rows.all())
+
     def version_counts(self, document_ids: Sequence[int]) -> dict[int, int]:
         rows = self._session.execute(
             select(DocumentVersion.document_id, func.count())

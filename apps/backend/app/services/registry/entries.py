@@ -1,5 +1,6 @@
 """Create and edit registry entries from the UI (docs/05, docs/07). Validation is the seed's: HTTPS lawphil.net, the
-allowed path prefixes, and a URL that names the same Act or G.R. number and year as the identifier."""
+allowed path prefixes, and a URL that names the same Act or G.R. number and year as the identifier; a fallback address
+must pass the E-Library policy and is for Acts only (docs/SPEC-elibrary-fallback.md)."""
 from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -36,9 +37,10 @@ class RegistryEntryService:
             merged = _validated({
                 "source_key": SOURCE_KEY, "jurisdiction": row.jurisdiction, "document_type": row.document_type,
                 "identifier": row.identifier, "year": row.year, "category": row.category, "priority": row.priority,
-                "target_url": row.target_url, "enabled": row.enabled, **changes,
+                "target_url": row.target_url, "fallback_url": row.fallback_url, "enabled": row.enabled, **changes,
             })
             row.enabled, row.target_url, row.priority = merged.enabled, merged.target_url, merged.priority
+            row.fallback_url = merged.fallback_url
 
 
 def _validated(fields: dict) -> SeedEntry:

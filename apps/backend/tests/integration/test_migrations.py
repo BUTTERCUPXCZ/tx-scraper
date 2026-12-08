@@ -34,7 +34,7 @@ def test_migrated_schema_matches_models(engine):
 def test_upgrade_is_repeatable(engine):
     upgrade_to_head(engine)
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0007"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
 
 
 def test_every_connection_gets_the_required_pragmas(engine):
@@ -204,4 +204,36 @@ def test_upgrade_from_0002_keeps_sections_and_allows_the_new_block_types(setting
     with pytest.raises(Exception):  # foreign key still enforced
         with engine.begin() as c:
             c.execute(text("INSERT INTO document_sections (version_id, ordinal, block_type, title_path, content, locator_json) VALUES (99, 1, 'body', '[]', 'x', '{}')"))
+    engine.dispose()
+
+
+def test_upgrade_from_0007_marks_existing_versions_as_lawphil_and_keeps_every_row(settings):
+    """0008 (E-Library fallback): additive columns; a populated database keeps its rows, existing versions read
+    source_key = lawphil and registry entries have no fallback address."""
+    engine = create_sqlite_engine(settings.database_path)
+    config = Config(str(ALEMBIC_INI))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0007")
+    now = "'2026-12-06T00:00:00+00:00'"
+    with engine.begin() as c:
+        for sql in (
+            f"INSERT INTO sources (id, key, name, base_url, allowed_hosts_json, enabled, created_at) VALUES (1, 'lawphil', 'L', 'https://lawphil.net', '[]', 1, {now})",
+            f"INSERT INTO law_registry (id, source_id, jurisdiction, document_type, identifier, year, category, target_url, priority, enabled, created_at) VALUES (1, 1, 'PH', 'republic_act', 'RA 10863', 2016, 'core_customs', 'https://lawphil.net/statutes/repacts/ra2016/ra_10863_2016.html', 'P0', 1, {now})",
+            f"INSERT INTO documents (id, registry_id, title, created_at) VALUES (1, 1, 't', {now})",
+            f"INSERT INTO raw_artifacts (id, sha256, relative_path, byte_size, content_type, created_at) VALUES (1, 'a', 'a', 1, 'text/html', {now})",
+            f"INSERT INTO document_versions (id, document_id, raw_artifact_id, parser_version, full_text, source_url, fetched_at, legal_status, content_hash, created_at) VALUES (1, 1, 1, 'lawphil-statute/2', 'kept text', 'u', {now}, 'unknown', 'h', {now})",
+        ):
+            c.execute(text(sql))
+
+    upgrade_to_head(engine)
+
+    with engine.begin() as c:
+        assert c.execute(text("SELECT full_text, source_key FROM document_versions")).one() == ("kept text", "lawphil")
+        assert c.execute(text("SELECT identifier, fallback_url FROM law_registry")).one() == ("RA 10863", None)
+        # a version written without naming its source is a Lawphil version, as every version was before 0008
+        c.execute(text(
+            f"INSERT INTO document_versions (id, document_id, raw_artifact_id, parser_version, full_text, source_url, fetched_at, legal_status, content_hash, created_at) VALUES (2, 1, 1, 'p2', 'x', 'u', {now}, 'unknown', 'h', {now})"
+        ))
+        assert c.execute(text("SELECT source_key FROM document_versions WHERE id = 2")).scalar_one() == "lawphil"
     engine.dispose()

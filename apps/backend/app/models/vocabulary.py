@@ -1,6 +1,7 @@
 """Closed value sets shared by validation (DTOs, services) and database CHECK constraints (docs/05–08)."""
 
 DOCUMENT_TYPES = ("republic_act", "decision")
+SOURCE_KEYS = ("lawphil", "elibrary")  # where a version's page came from; checked in code, not by a DB CHECK (0008)
 CATEGORIES = ("core_customs", "trade_taxation", "agri_import_export", "regulated_commodities", "export_ecozones")
 PRIORITIES = ("P0", "P1", "P2")
 LINK_RELATIONSHIPS = ("amends", "repeals")

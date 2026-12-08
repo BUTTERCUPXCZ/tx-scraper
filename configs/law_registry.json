@@ -7,6 +7,14 @@
       "allowed_hosts": [
         "lawphil.net"
       ]
+    },
+    {
+      "key": "elibrary",
+      "name": "Supreme Court E-Library",
+      "base_url": "https://elibrary.judiciary.gov.ph",
+      "allowed_hosts": [
+        "elibrary.judiciary.gov.ph"
+      ]
     }
   ],
   "entries": [

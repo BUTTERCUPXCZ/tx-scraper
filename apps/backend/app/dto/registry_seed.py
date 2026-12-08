@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.exceptions.scraping import DisallowedUrlError
+from app.infrastructure.scrapers.elibrary.url_policy import check_elibrary_url
 from app.infrastructure.scrapers.lawphil.domain.value_objects import GrNumber
 from app.infrastructure.scrapers.lawphil.url_policy import check_lawphil_url
 from app.infrastructure.scrapers.lawphil.url_scheme import LawphilUrlScheme
@@ -19,6 +20,7 @@ from app.models.vocabulary import CATEGORIES, DOCUMENT_TYPES, LINK_RELATIONSHIPS
 _RA_IDENTIFIER = re.compile(r"^RA (\d+)$")
 _GR_IDENTIFIER = re.compile(r"^G\.R\. No\. (\S+)$")
 _DECISION_LINKS = LawphilUrlScheme("https://lawphil.net")
+FALLBACK_SOURCE_KEY = "elibrary"
 
 
 def _member_of(values: tuple[str, ...]):
@@ -51,6 +53,8 @@ class SeedEntry(_Strict):
     category: Annotated[str, _member_of(CATEGORIES)]
     expected_title: str | None = None
     target_url: str
+    # E-Library page tried only when Lawphil answers not found (docs/SPEC-elibrary-fallback.md).
+    fallback_url: str | None = None
     priority: Annotated[str, _member_of(PRIORITIES)]
     enabled: bool = True
 
@@ -62,9 +66,21 @@ class SeedEntry(_Strict):
         except DisallowedUrlError as exc:
             raise ValueError(str(exc)) from exc
 
+    @field_validator("fallback_url")
+    @classmethod
+    def _allowed_fallback_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            return check_elibrary_url(value)
+        except DisallowedUrlError as exc:
+            raise ValueError(str(exc)) from exc
+
     @model_validator(mode="after")
     def _url_matches_identifier(self) -> "SeedEntry":
         """Catch copy-paste slips: the URL must name the same Act or G.R. number and year."""
+        if self.fallback_url is not None and self.document_type != "republic_act":
+            raise ValueError(f"{self.identifier}: a fallback address is for Republic Acts only")
         if self.document_type == "republic_act":
             match = _RA_IDENTIFIER.match(self.identifier)
             if not match:
@@ -111,6 +127,8 @@ class RegistrySeed(_Strict):
                 raise ValueError(f"{entry.identifier}: unknown source {entry.source_key!r}")
             if urlsplit(entry.target_url).hostname not in hosts[entry.source_key]:
                 raise ValueError(f"{entry.identifier}: URL host not allowed for source {entry.source_key!r}")
+            if entry.fallback_url is not None and urlsplit(entry.fallback_url).hostname not in hosts.get(FALLBACK_SOURCE_KEY, ()):
+                raise ValueError(f"{entry.identifier}: fallback address needs the {FALLBACK_SOURCE_KEY!r} source in the seed")
             if entry.identity in identities:
                 raise ValueError(f"duplicate registry entry {entry.identity}")
             identities.add(entry.identity)

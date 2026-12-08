@@ -7,6 +7,7 @@ import { Pager } from "@/components/pager";
 import { EmptyState, ErrorAlert, QueryState } from "@/components/query-state";
 import { GroupBadge, ShortName } from "@/components/law-label";
 import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -57,7 +58,10 @@ export function SourcesPage() {
           <PlusIcon aria-hidden /> Add entry
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">Registry of Lawphil pages to collect. Only lawphil.net is an approved source.</p>
+      <p className="text-sm text-muted-foreground">
+        Registry of Lawphil pages to collect. An Act missing from Lawphil can also have a Supreme Court E-Library
+        address, used only when Lawphil answers that the page does not exist.
+      </p>
       <Tabs defaultValue="registry">
         <TabsList>
           <TabsTrigger value="registry">Registry</TabsTrigger>
@@ -173,7 +177,13 @@ function RegistryTable({ entries, onEdit }: { entries: RegistryEntry[]; onEdit: 
         <TableBody>
           {entries.map((e) => (
             <TableRow key={e.id}>
-              <TableCell className="font-medium">{e.identifier}<ShortName name={e.short_name} /></TableCell>
+              <TableCell className="font-medium">
+                {e.identifier}
+                {e.fallback_url && (
+                  <Badge variant="outline" className="ml-2" title={e.fallback_url}>E-Library fallback</Badge>
+                )}
+                <ShortName name={e.short_name} />
+              </TableCell>
               <TableCell>{label(e.document_type)}</TableCell>
               <TableCell className="tabular-nums">{e.year}</TableCell>
               <TableCell><GroupBadge category={e.category} priority={e.priority} /></TableCell>
@@ -199,7 +209,8 @@ function RegistryTable({ entries, onEdit }: { entries: RegistryEntry[]; onEdit: 
   );
 }
 
-/** Add a new entry, or edit an existing one's target URL and priority (identity never changes, docs/07). */
+/** Add a new entry, or edit an existing one's target URL, priority and, for an Act, its E-Library fallback address
+ * (identity never changes, docs/07). An empty fallback field clears the address. */
 function EntryDialog({ entry, onClose }: { entry: RegistryEntry | null; onClose: () => void }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -210,12 +221,21 @@ function EntryDialog({ entry, onClose }: { entry: RegistryEntry | null; onClose:
     category: entry?.category ?? "core_customs",
     priority: entry?.priority ?? "P1",
     target_url: entry?.target_url ?? "",
+    fallback_url: entry?.fallback_url ?? "",
   });
+  const hasFallback = entry?.document_type === "republic_act";
   const save = useMutation({
     mutationFn: () =>
       entry
-        ? api.patch<RegistryEntry>(`/registry/${entry.id}`, { target_url: form.target_url, priority: form.priority })
-        : api.post<RegistryEntry>("/registry", { ...form, year: Number(form.year) }),
+        ? api.patch<RegistryEntry>(`/registry/${entry.id}`, {
+            target_url: form.target_url,
+            priority: form.priority,
+            ...(hasFallback && { fallback_url: form.fallback_url.trim() || null }),
+          })
+        : api.post<RegistryEntry>("/registry", {
+            document_type: form.document_type, identifier: form.identifier, year: Number(form.year),
+            category: form.category, priority: form.priority, target_url: form.target_url,
+          }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["registry"] });
       queryClient.invalidateQueries({ queryKey: ["summary"] });
@@ -270,6 +290,22 @@ function EntryDialog({ entry, onClose }: { entry: RegistryEntry | null; onClose:
             <Label htmlFor="target_url">Lawphil URL</Label>
             <Input id="target_url" required type="url" value={form.target_url} onChange={(e) => set("target_url")(e.target.value)} />
           </div>
+          {hasFallback && (
+            <div className="space-y-1">
+              <Label htmlFor="fallback_url">E-Library address (optional)</Label>
+              <Input
+                id="fallback_url"
+                type="url"
+                placeholder="https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/…"
+                aria-describedby="fallback_url-help"
+                value={form.fallback_url}
+                onChange={(e) => set("fallback_url")(e.target.value)}
+              />
+              <p id="fallback_url-help" className="text-xs text-muted-foreground">
+                Used only when Lawphil answers that the page does not exist. Leave empty for none.
+              </p>
+            </div>
+          )}
           {save.isError && <ErrorAlert error={save.error} title="Not saved" />}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

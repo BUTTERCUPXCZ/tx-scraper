@@ -173,7 +173,7 @@ def _registry_views(repo: CatalogRepository, entries: Sequence[LawRegistry]) -> 
             id=entry.id, source_key=keys[entry.source_id], document_type=entry.document_type, identifier=entry.identifier,
             short_name=entry.short_name,
             year=entry.year, category=entry.category, priority=entry.priority, target_url=entry.target_url,
-            enabled=entry.enabled, collection_state=state, document_id=document.id if document else None,
+            fallback_url=entry.fallback_url, enabled=entry.enabled, collection_state=state, document_id=document.id if document else None,
             current_version_id=document.current_version_id if document else None,
         ))
     return views
@@ -186,11 +186,13 @@ def _document_views(repo: CatalogRepository, rows) -> list[DocumentView]:
     counts = repo.version_counts(document_ids)
     focus = {d.id: d.current_version_id or latest.get(d.id) for d, _ in rows}
     reviews = ReviewRepository(repo.session).latest_reviews([v for v in focus.values() if v is not None])
+    sources = repo.version_source_keys([v for v in focus.values() if v is not None])
     return [
         DocumentView(
             id=d.id, registry_id=r.id, identifier=r.identifier, short_name=r.short_name, document_type=r.document_type,
             category=r.category, priority=r.priority,
-            title=d.title, current_version_id=d.current_version_id, version_count=counts.get(d.id, 0),
+            title=d.title, current_version_id=d.current_version_id, source_key=sources.get(focus[d.id]),
+            version_count=counts.get(d.id, 0),
             collection_state=_state(d, latest, failed, None),
             review_status=reviews[focus[d.id]].decision if focus[d.id] in reviews else "pending",
         )
@@ -207,7 +209,7 @@ def _version_views(repo: CatalogRepository, current_id: int | None, rows) -> lis
     return [
         VersionView(
             id=v.id, document_id=v.document_id, is_current=v.id == current_id, parser_version=v.parser_version,
-            source_url=v.source_url, fetched_at=v.fetched_at, issued_date=v.issued_date,
+            source_key=v.source_key, source_url=v.source_url, fetched_at=v.fetched_at, issued_date=v.issued_date,
             legal_status=legal[v.id].status if v.id in legal else "unknown",
             legal_status_record=legal_view(legal[v.id]) if v.id in legal else None,
             review_status=reviews[v.id].decision if v.id in reviews else "pending",

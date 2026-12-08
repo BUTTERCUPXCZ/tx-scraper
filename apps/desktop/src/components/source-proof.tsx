@@ -5,7 +5,7 @@ import { ErrorAlert, QueryState } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/api-context";
 import { describeCheck, type Verdict } from "@/lib/check-text";
-import { isLawphilUrl, openSource } from "@/lib/open-source";
+import { isElibraryUrl, isLawphilUrl, openSource } from "@/lib/open-source";
 import type { Validation, Version } from "@/lib/types";
 
 const VERDICT = {
@@ -23,7 +23,10 @@ export function SourceProof({ version }: { version: Version }) {
     queryFn: () => api.get<Validation[]>(`/versions/${version.id}/validations`),
   });
   const open = useMutation({ mutationFn: () => openSource(version.source_url) });
-  const fromLawphil = isLawphilUrl(version.source_url);
+  // The name comes from where collection says the page came from; the button only for an address of that same site.
+  const fromElibrary = version.source_key === "elibrary";
+  const site = fromElibrary ? "E-Library" : "Lawphil";
+  const openable = fromElibrary ? isElibraryUrl(version.source_url) : isLawphilUrl(version.source_url);
 
   return (
     <section aria-labelledby={`source-${version.id}`} className="space-y-3 rounded-lg border p-4">
@@ -31,17 +34,22 @@ export function SourceProof({ version }: { version: Version }) {
         <div className="min-w-0 flex-1 space-y-1">
           <h2 id={`source-${version.id}`} className="font-heading font-semibold">Where this came from</h2>
           <p className="text-sm">
-            {fromLawphil ? "Downloaded from lawphil.net" : "Downloaded from"} on{" "}
-            <time dateTime={version.fetched_at}>{new Date(version.fetched_at).toLocaleString()}</time>
+            {fromElibrary ? "Downloaded from the Supreme Court E-Library" : openable ? "Downloaded from lawphil.net" : "Downloaded from"}{" "}
+            on <time dateTime={version.fetched_at}>{new Date(version.fetched_at).toLocaleString()}</time>
           </p>
+          {fromElibrary && (
+            <p className="text-xs text-muted-foreground">
+              Lawphil had no page for this law, so the E-Library address recorded for it was used instead.
+            </p>
+          )}
           <p className="font-mono text-xs break-all text-muted-foreground">{version.source_url}</p>
           <p className="text-xs text-muted-foreground" title={version.raw_sha256}>
             Page fingerprint (SHA-256): <span className="font-mono">{version.raw_sha256.slice(0, 16)}…</span>
           </p>
         </div>
-        {fromLawphil && (
+        {openable && (
           <Button variant="outline" onClick={() => open.mutate()} disabled={open.isPending}>
-            <ExternalLinkIcon aria-hidden /> Open on Lawphil
+            <ExternalLinkIcon aria-hidden /> Open on {site}
           </Button>
         )}
       </div>

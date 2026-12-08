@@ -9,3 +9,4 @@ class CollectionResult:
     version_id: int
     raw_sha256: str
     failed_checks: tuple[str, ...] = ()  # keys of the blocking checks that failed (quarantined only)
+    source_key: str = "lawphil"  # the site the page came from: "elibrary" when the fallback was used

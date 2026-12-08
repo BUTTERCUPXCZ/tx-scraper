@@ -30,6 +30,7 @@ class RegistryEntryView(BaseModel):
     category: str
     priority: str
     target_url: str
+    fallback_url: str | None = Field(description="E-Library page used only when Lawphil answers not found; Acts only")
     enabled: bool
     collection_state: str
     document_id: int | None
@@ -54,6 +55,7 @@ class RegistryEntryUpdate(BaseModel):
     enabled: bool | None = None
     target_url: str | None = None
     priority: str | None = None
+    fallback_url: str | None = None  # null clears it
 
 
 class RegistryLinkView(BaseModel):
@@ -77,6 +79,7 @@ class DocumentView(BaseModel):
     priority: str
     title: str | None
     current_version_id: int | None
+    source_key: str | None = Field(description="source of the current version, or of the newest if none is current")
     version_count: int
     collection_state: str
     review_status: str = Field(description="of the current version, or of the newest if none is current")
@@ -87,6 +90,7 @@ class VersionView(BaseModel):
     document_id: int
     is_current: bool
     parser_version: str
+    source_key: str = Field(description="site the page came from: lawphil, or elibrary for the fallback")
     source_url: str
     fetched_at: datetime
     issued_date: date | None

@@ -75,4 +75,20 @@ describe("Scraping", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Cancel job" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/scraping/jobs/7/cancel"));
   });
+
+  it("says when an item was collected from the E-Library fallback", async () => {
+    renderPage(<ScrapingPage />, fakeApi({
+      "GET /registry": entries,
+      "GET /scraping/jobs": page([job({ status: "completed", done: 2, succeeded: 2, by_status: { collected: 2 } })]),
+      "GET /scraping/jobs/7": job({ status: "completed", done: 2, succeeded: 2, by_status: { collected: 2 } }),
+      "GET /scraping/jobs/7/items": page([
+        { item_id: 1, registry_id: 1, identifier: "RA 10863", status: "collected", attempt_count: 1, version_id: 5, source_key: "elibrary", error_code: null, error_message: null },
+        { item_id: 2, registry_id: 2, identifier: "RA 9280", status: "collected", attempt_count: 1, version_id: 6, source_key: "lawphil", error_code: null, error_message: null },
+      ]),
+    }));
+    // the item table, not the registry list above it, which names the same laws
+    const badge = await screen.findByText("from E-Library");
+    expect(badge.closest("tr")!).toHaveTextContent("RA 10863");
+    expect(screen.getAllByText("from E-Library")).toHaveLength(1); // the Lawphil item has none
+  });
 });

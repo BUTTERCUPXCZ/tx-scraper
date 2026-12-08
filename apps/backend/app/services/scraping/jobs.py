@@ -187,10 +187,10 @@ class ScrapingJobService:
             return [
                 JobItemView(
                     item_id=item.id, registry_id=item.registry_id, identifier=identifier, status=item.status,
-                    attempt_count=item.attempt_count, version_id=item.version_id,
+                    attempt_count=item.attempt_count, version_id=item.version_id, source_key=source_key,
                     error_code=item.error_code, error_message=item.error_message,
                 )
-                for item, identifier in repo.items_with_identifiers(job_id, limit, offset)
+                for item, identifier, source_key in repo.items_with_identifiers(job_id, limit, offset)
             ]
 
     @staticmethod

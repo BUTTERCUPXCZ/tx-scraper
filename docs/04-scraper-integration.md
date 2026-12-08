@@ -57,3 +57,27 @@ Retry network failures, 408, 429 and 500/502/503/504; exponential backoff (1, 2,
 **Decisions:** reuse `LawphilCaseParser` output; map it to ordered typed blocks (caption, body, ruling, footnote, opinion). **Acts:** new statute parser. Use HTML structure and explicit legal section boundaries; keep Title → Chapter → Article → Section hierarchy; preserve paragraphs, lists, tables, annexes, approval date and signatories. In amending Acts, text quoted after "is hereby amended to read as follows" stays inside the amending section; it is never split out as the amending Act's own sections. Section numbers may jump between chapters (RA 10863 uses 100, 101 … 200 …); gap checks are per chapter. Page layouts differ by era; a page matching no known layout is quarantined, not guessed. Repeated section labels use ordinal plus hierarchy, never silently merge. Strip only the Lawphil footer/watermark, never legal wording. Store parser version; reprocessing must preserve previous approved output or create a new processing revision.
 
 **Statute parser as built (M4 phase 1, `lawphil-statute/1`, `statute_parser.py`):** walks the page's main `<blockquote>` up to the footer `<a class="id">`; `<cite>` elements (Lawphil watermarks such as `1avvphil.ñet`, `ℒαwρhi৷`) and scripts are removed; only `<br>` makes a line break (raw newlines are spaces, as in a browser), and malformed tags are read as a browser reads them. Units in page order: `caption` (Act heading, title, enacting clause), `heading` (centered BOOK/PART/TITLE/SUBTITLE/CHAPTER/ARTICLE + numeral; sets `title_path`), `section` (`Section N.` / `SEC. N.` / `Article N.` at block start, label kept as printed), `attestation` (from `Approved…` after the first section: signatories, legislative history) and `annex` (after an `ANNEX`/`APPENDIX`/`SCHEDULE` line in the attestation). Tables stay inside their section as tab-separated rows, keeping order. After "to read as follows" headings are kept as text and only the next own number (last + 1) starts a section. Lawphil occasionally glues a section into the previous paragraph (`… reasonable. SEC. 1145. …`, RA 10863); it is split only when its number is last + 1. A page without the content block, footer or `REPUBLIC ACT NO. N` heading raises `StatuteLayoutError` (`unknown_layout`). The approval date is the one printed with the heading, else the attestation's first date, else unknown. Tests: every fixture is lossless (all source text, whitespace aside, equals the units' text) and matches `tests/fixtures/lawphil_statutes/EXPECTED.md`.
+
+## Second adapter: Supreme Court E-Library (2026-12-08, docs/SPEC-elibrary-fallback.md)
+A fallback for Republic Acts that Lawphil does not have; Lawphil stays primary. Files under
+`app/infrastructure/scrapers/elibrary/`:
+- `url_policy.check_elibrary_url`: HTTPS, exact host `elibrary.judiciary.gov.ph`, no port, userinfo or query, path exactly
+  `/thebookshelf/showdocs/2/<id>` (category 2 = Republic Acts; id digits without a leading zero). Applied to the registry
+  `fallback_url` and to every redirect hop.
+- `adapter.ElibraryScraper`: the same `ThrottledPageClient` as Lawphil (`url_check` and `source_name` are now
+  parameters), with its own throttle (one request in flight, ≥ 1 s apart), the same timeout, retries, 20 MiB cap,
+  5 redirects and User-Agent. Its cookie jar refuses every cookie (the site sets `ci_session` and `csrf_cookie_name`;
+  document pages load without them).
+- `statute_parser.ElibraryStatuteParser` (`elibrary-statute/1`): reads `div.single_content` into the same unit kinds as the
+  Lawphil statute parser. The block-to-unit logic shared by both parsers lives in `scrapers/statute_units.py`
+  (`build_units` with per-site `LabelPatterns`); the Lawphil parser's output is unchanged.
+- Checks: coverage and fidelity use E-Library readers independent of the parser (`services/validation/elibrary_checks.py`);
+  layout, identity, extraction, metadata and integrity are the shared checks.
+
+Collection order (`CollectDocumentService`): fetch `target_url`; only if that answers `not_found`, the entry is a
+`republic_act` and it has a `fallback_url`, fetch the E-Library page. Any other Lawphil failure (rate limit, 5xx, timeout,
+bad redirect, size, content type) is reported as before and the E-Library is not contacted. A failing fallback reports the
+E-Library's error and stores nothing. The version records `source_key = elibrary`. E-Library pages embed a per-visit
+`csrf_test_name`, so their raw bytes differ on every fetch: when the newest version is an E-Library version with the same
+parser version and text hash, already checked by the current validator, the result is `unchanged` and nothing is stored
+(docs/08). The API and CLI each build and close both scrapers.

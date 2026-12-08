@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.repositories.exports import VersionSnapshot
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"  # 1.2: source_key on records and documents, manifest sources (E-Library fallback)
 LEGAL_WARNING = (
     "review_status 'approved' means a reviewer confirmed the extracted text matches the source page. It is not a legal "
     "certification. legal_status is 'unknown' unless a reviewer recorded it with evidence; verify current applicability "
@@ -31,7 +31,7 @@ def document_metadata(s: VersionSnapshot) -> dict:
         "document_id": str(s.document.id), "version_id": str(s.version.id), "document_type": s.entry.document_type,
         "identifier": s.entry.identifier, "short_name": s.entry.short_name, "year": s.entry.year,
         "category": s.entry.category, "priority": s.entry.priority, "title": s.document.title,
-        "source_url": s.version.source_url, "raw_sha256": s.raw.sha256, "fetched_at": _iso(s.version.fetched_at),
+        "source_key": s.version.source_key, "source_url": s.version.source_url, "raw_sha256": s.raw.sha256, "fetched_at": _iso(s.version.fetched_at),
         "issued_date": _iso(s.version.issued_date), "effective_date": _iso(s.version.effective_date),
         "parser_version": s.version.parser_version, "content_hash": s.version.content_hash,
         "legal_status": s.legal.status if s.legal else "unknown",
@@ -52,7 +52,7 @@ def document_metadata(s: VersionSnapshot) -> dict:
 def records(s: VersionSnapshot) -> list[dict]:
     meta = document_metadata(s)
     shared = {k: meta[k] for k in (
-        "document_id", "version_id", "document_type", "identifier", "short_name", "category", "priority", "source_url", "raw_sha256",
+        "document_id", "version_id", "document_type", "identifier", "short_name", "category", "priority", "source_key", "source_url", "raw_sha256",
         "fetched_at", "effective_date", "legal_status", "quality_status", "review_status",
     )}
     return [
@@ -61,7 +61,7 @@ def records(s: VersionSnapshot) -> list[dict]:
                                                                         "identifier", "short_name", "category", "priority")},
             "block_type": section.block_type, "section_label": section.section_label, "ordinal": section.ordinal,
             "heading": section.heading, "content": section.content,
-            **{k: shared[k] for k in ("source_url", "raw_sha256", "fetched_at", "effective_date", "legal_status",
+            **{k: shared[k] for k in ("source_key", "source_url", "raw_sha256", "fetched_at", "effective_date", "legal_status",
                                       "quality_status", "review_status")},
             # Beyond the docs/10 example keys, as its text requires: hierarchy, locator, parser and review metadata.
             "title_path": section.title_path, "locator": section.locator_json, "parser_version": meta["parser_version"],
@@ -110,6 +110,7 @@ def write_export(directory: Path, fmt: str, snapshots: Sequence[VersionSnapshot]
         "schema_version": SCHEMA_VERSION, "export_id": export_id, "created_at": _iso(created_at), "format": fmt,
         "version_ids": [s.version.id for s in snapshots],
         "record_counts": {"documents": len(snapshots), "records": len(all_records), "links": len(links)},
+        "sources": sorted({s.version.source_key for s in snapshots}),
         "files": [{"name": n, "bytes": len(d), "sha256": hashlib.sha256(d).hexdigest()} for n, d in sorted(files.items())],
         "documents": [document_metadata(s) for s in snapshots],
         "legal_status_warning": LEGAL_WARNING,

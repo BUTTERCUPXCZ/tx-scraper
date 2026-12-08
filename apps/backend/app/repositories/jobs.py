@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.models import LawRegistry, ScrapingJob, ScrapingJobItem
+from app.models import DocumentVersion, LawRegistry, ScrapingJob, ScrapingJobItem
 
 ACTIVE_JOB_STATUSES = ("queued", "running")
 UNFINISHED_ITEM_STATUSES = ("queued", "running")
@@ -53,16 +53,18 @@ class JobRepository:
 
     def items_with_identifiers(
         self, job_id: int, limit: int | None = None, offset: int = 0
-    ) -> list[tuple[ScrapingJobItem, str]]:
+    ) -> list[tuple[ScrapingJobItem, str, str | None]]:
+        """Each item with its entry's identifier and the source of the version it produced (None without one)."""
         rows = self._session.execute(
-            select(ScrapingJobItem, LawRegistry.identifier)
+            select(ScrapingJobItem, LawRegistry.identifier, DocumentVersion.source_key)
             .join(LawRegistry, LawRegistry.id == ScrapingJobItem.registry_id)
+            .outerjoin(DocumentVersion, DocumentVersion.id == ScrapingJobItem.version_id)
             .where(ScrapingJobItem.job_id == job_id)
             .order_by(ScrapingJobItem.id)
             .limit(limit)
             .offset(offset)
         )
-        return [(item, identifier) for item, identifier in rows]
+        return [(item, identifier, source_key) for item, identifier, source_key in rows]
 
     def registry_ids_with_status(self, job_id: int, statuses: Sequence[str]) -> list[int]:
         return list(
